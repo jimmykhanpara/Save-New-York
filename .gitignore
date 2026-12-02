@@ -1,0 +1,20 @@
+# Python & Virtual Environment
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Runtime SQLite database & user uploads (auto-seeded on startup)
+save_nyc.db
+save_nyc.db-shm
+save_nyc.db-wal
+*.db
+uploads/
+
+# Separate Mid-Evaluation Prototype (excluded from main project repo)
+mid_eval_prototype/
+
+# OS / Editor files
+.DS_Store
+Thumbs.db

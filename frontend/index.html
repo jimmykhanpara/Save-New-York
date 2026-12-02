@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Save New York — Emergency Response Coordination</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <link rel="stylesheet" href="./css/styles.css?v=2.8" />
+  <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" />
+</head>
+<body>
+  <div id="critical-banner" class="critical-banner hidden" role="alert">
+    <div class="critical-banner-inner">
+      <span class="banner-dot"></span>
+      <span><strong>Critical Alert:</strong> <span id="critical-banner-text"></span></span>
+    </div>
+    <button id="dismiss-banner-btn" class="btn-link-light">Dismiss</button>
+  </div>
+
+  <div id="sidebar-backdrop" class="backdrop hidden"></div>
+
+  <div class="app-shell">
+    <!-- Left Navigation Rail -->
+    <aside id="sidebar" class="sidebar" aria-label="Workspace Navigation">
+      <div class="sidebar-top">
+        <div class="brand">
+          <div class="brand-logo-chip" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+              <path d="M12 2L4 5.5V11.5C4 16.8 7.4 21.6 12 23C16.6 21.6 20 16.8 20 11.5V5.5L12 2Z" stroke="#FFFFFF" stroke-width="2" fill="rgba(255,255,255,0.12)"/>
+              <path d="M12 8V15M8.5 11.5H15.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div>
+            <span class="brand-name">Save New York</span>
+            <span class="brand-sub" id="sidebar-mode-sub">Citizen Emergency Portal</span>
+          </div>
+        </div>
+
+        <nav class="nav-list" id="sidebar-nav"></nav>
+      </div>
+
+      <!-- Bottom-Left Login / Account -->
+      <div class="sidebar-footer">
+        <button id="auth-btn" class="account-btn">
+          <div class="avatar" id="user-avatar">IN</div>
+          <div class="account-meta">
+            <span class="account-name" id="user-display">Sign in to Save New York</span>
+            <span class="account-sub" id="user-role-label">Staff &amp; Citizen Access</span>
+          </div>
+        </button>
+        <button id="logout-btn" class="btn-text-muted hidden">Sign out to Citizen Portal</button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobile-menu-btn" class="icon-btn mobile-only" aria-label="Open menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+            </svg>
+          </button>
+          <div class="breadcrumb">
+            <span class="breadcrumb-role" id="active-workspace-name">Citizen Emergency Portal</span>
+            <span class="breadcrumb-sep">/</span>
+            <strong id="page-title">Report &amp; Track</strong>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <button id="theme-toggle-btn" class="theme-icon-btn" type="button" title="Switch theme" aria-label="Switch theme">
+            <svg id="theme-icon-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+          </button>
+          <button id="simulate-alert-btn" class="btn btn-secondary btn-sm hidden">Simulate Critical Alert</button>
+          <button id="open-report-btn" class="btn btn-primary btn-sm">Report Emergency</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <p class="page-lead" id="page-desc">Report an emergency, receive a Complaint ID, and track live response progress.</p>
+
+        <!-- VIEW 1: CITIZEN PORTAL -->
+        <section id="tab-citizen" class="tab-panel active">
+          <div class="card panel">
+            <div class="tracker-header">
+              <div>
+                <h2>Track an Emergency Complaint</h2>
+                <p class="muted">Enter your Complaint ID to view real-time status, assigned department, and exact response timestamps.</p>
+              </div>
+              <form id="track-form" class="track-form">
+                <input id="track-input" placeholder="CMP-2026-001" required />
+                <button type="submit" class="btn btn-primary btn-sm">Track</button>
+              </form>
+            </div>
+            <div class="quick-links">
+              <span class="muted">Sample IDs:</span>
+              <button type="button" class="link-chip" data-track="CMP-2026-001">CMP-2026-001</button>
+              <button type="button" class="link-chip" data-track="CMP-2026-003">CMP-2026-003</button>
+              <button type="button" class="link-chip" data-track="CMP-2026-006">CMP-2026-006</button>
+            </div>
+            <div id="tracker-result"></div>
+          </div>
+
+          <div class="card" style="margin-top:20px;">
+            <div class="card-header-row">
+              <div>
+                <h3>Recently Added Reports</h3>
+                <p class="muted">Newest emergency submissions appear here immediately with Complaint ID and live status.</p>
+              </div>
+            </div>
+            <div id="recent-reports-grid" class="recent-grid"></div>
+          </div>
+
+          <div class="card panel" style="margin-top:20px;">
+            <div class="card-header-row" style="padding:0 0 14px; border:none;">
+              <div>
+                <h3>Live NYC Response &amp; Residential Map</h3>
+                <p class="muted">Live API map showing reported residential locations, resident names, progress stage, and allocated rescue teams.</p>
+              </div>
+              <div class="map-legend">
+                <span><i class="dot dot-critical"></i>Critical (Red Alert)</span>
+                <span><i class="dot dot-high"></i>High</span>
+                <span><i class="dot dot-medium"></i>Medium</span>
+                <span><i class="dot dot-low"></i>Low</span>
+                <span><i class="dot dot-success"></i>Rescue Team</span>
+              </div>
+            </div>
+            <div id="citizen-map" class="map-container" style="height:380px;"></div>
+          </div>
+
+          <div class="card" style="margin-top:20px;">
+            <div class="card-header-row">
+              <div>
+                <h3>Active City Notices</h3>
+                <p class="muted">Public incident overview. Sensitive responder locations and personnel records are restricted.</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Complaint ID</th>
+                    <th>Incident</th>
+                    <th>Borough</th>
+                    <th>Severity</th>
+                    <th>Status</th>
+                    <th>Reported</th>
+                  </tr>
+                </thead>
+                <tbody id="public-overview-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: COORDINATOR / REPORTER QUEUE -->
+        <section id="tab-board" class="tab-panel">
+          <div class="metrics-strip" id="board-kpis"></div>
+
+          <div class="filter-bar">
+            <input type="search" id="filter-search" class="search-input" placeholder="Search ID, title, or street..." />
+            <select id="filter-type" aria-label="Category">
+              <option value="">All Categories</option>
+              <option value="Fire">Fire</option>
+              <option value="Medical Emergency">Medical Emergency</option>
+              <option value="Structural Collapse">Structural Collapse</option>
+              <option value="Explosion">Explosion</option>
+              <option value="Accident">Accident</option>
+              <option value="Natural Disaster">Natural Disaster</option>
+              <option value="Other Emergencies">Other Emergencies</option>
+            </select>
+            <select id="filter-severity" aria-label="Severity">
+              <option value="">All Severities</option>
+              <option value="Critical">Critical</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+            <select id="filter-status" aria-label="Progress">
+              <option value="">All Progress Stages</option>
+              <option value="Reported">Report Received</option>
+              <option value="Under Review">Verified by Command</option>
+              <option value="Dispatched">Team Assigned</option>
+              <option value="In Progress">Rescue in Progress</option>
+              <option value="Resolved">Resolved</option>
+            </select>
+            <select id="filter-department" aria-label="Agency">
+              <option value="">All Agencies</option>
+              <option value="Fire">Fire</option>
+              <option value="Police">Police</option>
+              <option value="Medical">Medical</option>
+              <option value="Disaster Response">Disaster Response</option>
+              <option value="Unassigned">Unassigned</option>
+            </select>
+            <select id="filter-borough" aria-label="Borough">
+              <option value="">All Boroughs</option>
+              <option value="Manhattan">Manhattan</option>
+              <option value="Brooklyn">Brooklyn</option>
+              <option value="Queens">Queens</option>
+              <option value="Bronx">Bronx</option>
+              <option value="Staten Island">Staten Island</option>
+            </select>
+            <select id="filter-timeframe" aria-label="Date and time">
+              <option value="">Any Time</option>
+              <option value="1h">Last 1 Hour</option>
+              <option value="24h">Last 24 Hours</option>
+              <option value="7d">Last 7 Days</option>
+            </select>
+            <select id="filter-sort" aria-label="Sort">
+              <option value="priority">Sort: Priority</option>
+              <option value="waiting">Sort: Longest Wait</option>
+              <option value="newest">Sort: Newest</option>
+            </select>
+            <button id="clear-filters-btn" class="btn btn-ghost btn-sm">Reset</button>
+          </div>
+
+          <div class="card table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Tracking ID</th>
+                  <th>Emergency &amp; Location</th>
+                  <th>Submitted / Wait</th>
+                  <th>Urgency</th>
+                  <th>Priority</th>
+                  <th>Progress</th>
+                  <th>Assigned Agency &amp; Team</th>
+                </tr>
+              </thead>
+              <tbody id="incident-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- VIEW 3: PERSONNEL MONITORING -->
+        <section id="tab-personnel" class="tab-panel">
+          <div class="metrics-strip" id="personnel-kpis"></div>
+          <div class="card table-wrap">
+            <div class="card-header-row">
+              <div>
+                <h3>NYC Rescue Teams &amp; Officers</h3>
+                <p class="muted">Update team availability live or register new field officers.</p>
+              </div>
+              <button id="open-add-unit-btn" class="btn btn-primary btn-sm hidden">+ Add Team</button>
+            </div>
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Officer / Rescue Team</th>
+                  <th>Agency</th>
+                  <th>Crew &amp; Vehicle</th>
+                  <th>Radio</th>
+                  <th>Borough</th>
+                  <th>Current Status</th>
+                  <th>Active Emergency</th>
+                  <th>Availability</th>
+                </tr>
+              </thead>
+              <tbody id="personnel-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- VIEW 4: PERSON ON DUTY -->
+        <section id="tab-duty" class="tab-panel">
+          <div id="duty-unit-bar" class="card panel" style="margin-bottom:16px;"></div>
+          <div id="duty-list" class="duty-grid"></div>
+        </section>
+
+        <!-- VIEW 5: LIVE NYC MAP -->
+        <section id="tab-map" class="tab-panel">
+          <div class="card panel">
+            <div class="card-header-row" style="padding:0 0 14px; border:none;">
+              <div>
+                <h3>New York City Tactical Map</h3>
+                <p class="muted">Active incidents and unit locations across all five boroughs.</p>
+              </div>
+              <div class="map-legend">
+                <span><i class="dot dot-critical"></i>Critical (Red Alert)</span>
+                <span><i class="dot dot-high"></i>High</span>
+                <span><i class="dot dot-medium"></i>Medium</span>
+                <span><i class="dot dot-low"></i>Low</span>
+                <span><i class="dot dot-success"></i>Available Unit</span>
+              </div>
+            </div>
+            <div id="nyc-map" class="map-container"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 6: RESPONSE ANALYTICS -->
+        <section id="tab-analytics" class="tab-panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+            <span class="muted">Computed live from database via <code>/api/analytics</code></span>
+            <select id="analytics-timeframe" class="inline-select" aria-label="Analytics timeframe">
+              <option value="all">All Time</option>
+              <option value="1h">Last 1 Hour</option>
+              <option value="24h">Last 24 Hours</option>
+              <option value="7d">Last 7 Days</option>
+            </select>
+          </div>
+          <div class="metrics-strip" id="analytics-kpis"></div>
+          <div class="analytics-grid">
+            <div class="card panel">
+              <h3>Emergency Category Distribution</h3>
+              <p class="muted">Live incident mix across NYC</p>
+              <div id="chart-type" class="chart-box"></div>
+            </div>
+            <div class="card panel">
+              <h3>Borough Hotspots</h3>
+              <p class="muted">Incidents grouped by NYC borough</p>
+              <div id="chart-borough" class="chart-box"></div>
+            </div>
+            <div class="card panel">
+              <h3>Severity Breakdown</h3>
+              <p class="muted">Current triage classification</p>
+              <div id="chart-severity" class="chart-box"></div>
+            </div>
+            <div class="card panel">
+              <h3>Department Workload</h3>
+              <p class="muted">Assigned agency distribution</p>
+              <div id="chart-department" class="chart-box"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 7: AUDIT HISTORY -->
+        <section id="tab-audit" class="tab-panel">
+          <div class="card table-wrap">
+            <div class="card-header-row" style="flex-wrap:wrap;">
+              <div>
+                <h3>System Audit History</h3>
+                <p class="muted">Chronological record of who performed each action, what changed, and when.</p>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <input type="search" id="audit-search" class="inline-select" placeholder="Search ID, actor, details..." style="min-width:190px;" />
+                <select id="audit-action-filter" class="inline-select" aria-label="Filter action">
+                  <option value="">All Actions</option>
+                  <option value="Submitted">Submitted</option>
+                  <option value="Verified &amp; Triaged">Verified &amp; Triaged</option>
+                  <option value="Dispatched">Dispatched</option>
+                  <option value="Accepted">Accepted</option>
+                  <option value="In Progress">In Progress</option>
+                  <option value="Resolved">Resolved</option>
+                  <option value="Field Update">Field Update</option>
+                  <option value="Ops Note">Ops Note</option>
+                  <option value="Merged Duplicate">Merged Duplicate</option>
+                </select>
+              </div>
+            </div>
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Date &amp; Time</th>
+                  <th>Complaint ID</th>
+                  <th>Actor</th>
+                  <th>Action</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody id="audit-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- SLIDE-OVER INSPECTOR DRAWER -->
+  <div id="drawer-backdrop" class="backdrop hidden"></div>
+  <aside id="inspector-drawer" class="drawer" aria-hidden="true">
+    <div class="drawer-header">
+      <div>
+        <span id="detail-id" class="mono-id"></span>
+        <h2 id="detail-title">Incident Details</h2>
+      </div>
+      <button id="close-drawer-btn" class="icon-btn" aria-label="Close inspector">✕</button>
+    </div>
+    <div id="detail-body" class="drawer-body"></div>
+  </aside>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- FLOATING CORNER RED ALERT BUTTON (Citizen Portal) -->
+  <button id="citizen-sos-btn" class="sos-fab" type="button" aria-label="SOS Report Emergency">
+    <span class="sos-fab-dot"></span>
+    <span>SOS · REPORT EMERGENCY</span>
+  </button>
+
+  <!-- SIGN-IN / REGISTER MODAL -->
+  <dialog id="auth-dialog" class="modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="login-brand">
+          <div class="brand-logo-chip" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+              <path d="M12 2L4 5.5V11.5C4 16.8 7.4 21.6 12 23C16.6 21.6 20 16.8 20 11.5V5.5L12 2Z" stroke="#FFFFFF" stroke-width="2" fill="rgba(255,255,255,0.12)"/>
+              <path d="M12 8V15M8.5 11.5H15.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div>
+            <h2>Save New York Account</h2>
+            <p class="muted">JWT-authenticated role access across NYC operations.</p>
+          </div>
+        </div>
+        <button type="button" class="icon-btn close-dialog" data-close="auth-dialog" aria-label="Close">✕</button>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" data-auth-tab="signin" role="tab">Sign In</button>
+        <button type="button" class="auth-tab" data-auth-tab="register" role="tab">Create Account</button>
+      </div>
+
+      <div id="auth-error" class="form-error hidden" role="alert"></div>
+
+      <!-- SIGN IN PANEL -->
+      <form id="login-form" class="form-grid" style="grid-template-columns:1fr;">
+        <div class="form-group">
+          <label for="login-username">Username or Email</label>
+          <input id="login-username" autocomplete="username" required placeholder="coordinator, reporter, or responder" />
+        </div>
+        <div class="form-group">
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" autocomplete="current-password" required placeholder="Enter password" />
+        </div>
+        <button type="submit" class="btn btn-primary">Sign In</button>
+      </form>
+
+      <!-- CREATE ACCOUNT PANEL -->
+      <form id="register-form" class="form-grid hidden">
+        <div class="form-group full">
+          <label for="reg-fullname">Full Name</label>
+          <input id="reg-fullname" required minlength="2" placeholder="e.g., Jane Doe" />
+        </div>
+        <div class="form-group">
+          <label for="reg-username">Username</label>
+          <input id="reg-username" required minlength="3" pattern="[a-zA-Z0-9_.-]+" placeholder="jane.doe" />
+        </div>
+        <div class="form-group">
+          <label for="reg-email">Email (optional)</label>
+          <input id="reg-email" type="email" placeholder="jane@nyc.gov" />
+        </div>
+        <div class="form-group">
+          <label for="reg-password">Password (min 6 chars)</label>
+          <input id="reg-password" type="password" required minlength="6" placeholder="••••••••" />
+        </div>
+        <div class="form-group">
+          <label for="reg-role">Account Role</label>
+          <select id="reg-role">
+            <option value="reporter">Field Observer (Verified Reporting)</option>
+            <option value="responder">Rescue Officer (Field Team)</option>
+            <option value="coordinator">Command Coordinator (Dispatch)</option>
+            <option value="citizen">Public Citizen</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <button type="submit" class="btn btn-primary">Create Account &amp; Sign In</button>
+        </div>
+      </form>
+
+      <div class="oauth-row">
+        <button type="button" class="oauth-btn" data-provider="Google">
+          <svg width="16" height="16" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+          Google
+        </button>
+        <button type="button" class="oauth-btn" data-provider="Apple">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/></svg>
+          Apple
+        </button>
+        <button type="button" class="oauth-btn" data-provider="Gmail">
+          <svg width="16" height="16" viewBox="0 0 24 24"><path fill="#EA4335" d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
+          Gmail
+        </button>
+      </div>
+      <p class="oauth-note" id="oauth-status-note">External SSO requires backend OAuth credentials. Use Sign In or Quick Demo below.</p>
+
+      <div class="demo-quick-box">
+        <span class="demo-quick-label">Quick Demo Sign-In (password: <code>pass123</code>)</span>
+        <div class="demo-chip-row">
+          <button type="button" class="demo-chip role-option" data-role="coordinator">
+            <strong>Command Coordinator</strong>
+            <span>coordinator</span>
+          </button>
+          <button type="button" class="demo-chip role-option" data-role="reporter">
+            <strong>Field Observer</strong>
+            <span>reporter</span>
+          </button>
+          <button type="button" class="demo-chip role-option" data-role="responder">
+            <strong>Rescue Officer</strong>
+            <span>responder</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-footer-links">
+        <span class="muted" style="font-size:0.74rem;">JWT HS256 Session</span>
+        <button type="button" id="reset-demo-btn" class="btn-text-muted">Reset demo data</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ADD RESCUE UNIT MODAL (Coordinator) -->
+  <dialog id="add-unit-dialog" class="modal">
+    <form id="add-unit-form" class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2>Register New Rescue Unit</h2>
+          <p class="muted">Add an operational team or commander to NYC dispatch.</p>
+        </div>
+        <button type="button" class="icon-btn close-dialog" data-close="add-unit-dialog" aria-label="Close">✕</button>
+      </div>
+      <div class="form-grid">
+        <div class="form-group full">
+          <label for="unit-name">Unit / Commander Name</label>
+          <input id="unit-name" required placeholder="e.g., Unit 21 (Ladder 9)" />
+        </div>
+        <div class="form-group">
+          <label for="unit-dept">Department</label>
+          <select id="unit-dept">
+            <option value="Fire">Fire</option>
+            <option value="Medical">Medical</option>
+            <option value="Police">Police</option>
+            <option value="Disaster Response">Disaster Response</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="unit-role">Role Type</label>
+          <select id="unit-role">
+            <option value="Rescue Unit">Rescue Unit</option>
+            <option value="Commander">Commander</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="unit-size">Team Size</label>
+          <input id="unit-size" type="number" min="1" max="50" value="4" required />
+        </div>
+        <div class="form-group">
+          <label for="unit-borough">Station Borough</label>
+          <select id="unit-borough">
+            <option value="Manhattan">Manhattan</option>
+            <option value="Brooklyn">Brooklyn</option>
+            <option value="Queens">Queens</option>
+            <option value="Bronx">Bronx</option>
+            <option value="Staten Island">Staten Island</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="unit-radio">Radio Channel</label>
+          <input id="unit-radio" required placeholder="TAC-21" />
+        </div>
+        <div class="form-group">
+          <label for="unit-vehicle">Vehicle / Equipment</label>
+          <input id="unit-vehicle" required placeholder="Rescue Truck 21" />
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost close-dialog" data-close="add-unit-dialog">Cancel</button>
+        <button type="submit" class="btn btn-primary">Register Unit</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- REPORT EMERGENCY MODAL -->
+  <dialog id="report-dialog" class="modal">
+    <form id="report-form" class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2>Report an Emergency</h2>
+          <p class="muted">A unique Complaint ID will be generated for live tracking.</p>
+        </div>
+        <button type="button" class="icon-btn close-dialog" data-close="report-dialog" aria-label="Close">✕</button>
+      </div>
+      <div class="form-grid">
+        <div class="form-group full">
+          <label for="rep-name">Your Name (displayed on residential map &amp; report)</label>
+          <input id="rep-name" placeholder="e.g., Jimmy Patel (leave blank for anonymous Citizen)" />
+        </div>
+        <div class="form-group full">
+          <label for="rep-title">Incident Title</label>
+          <input id="rep-title" required placeholder="e.g., 3-Alarm Warehouse Fire on Pier 40" />
+        </div>
+        <div class="form-group">
+          <label for="rep-type">Category</label>
+          <select id="rep-type">
+            <option value="Fire">Fire</option>
+            <option value="Medical Emergency">Medical Emergency</option>
+            <option value="Structural Collapse">Structural Collapse</option>
+            <option value="Explosion">Explosion</option>
+            <option value="Accident">Accident</option>
+            <option value="Natural Disaster">Natural Disaster</option>
+            <option value="Other Emergencies">Other Emergencies</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="rep-borough">Borough</label>
+          <select id="rep-borough">
+            <option value="Manhattan">Manhattan</option>
+            <option value="Brooklyn">Brooklyn</option>
+            <option value="Queens">Queens</option>
+            <option value="Bronx">Bronx</option>
+            <option value="Staten Island">Staten Island</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="rep-people">People Affected</label>
+          <input id="rep-people" type="number" min="1" value="5" required />
+        </div>
+        <div class="form-group">
+          <label for="rep-injuries">Potential Injuries</label>
+          <input id="rep-injuries" type="number" min="0" value="0" />
+        </div>
+        <div class="form-group full" id="rep-severity-wrap">
+          <label for="rep-severity">Initial Urgency / Severity</label>
+          <select id="rep-severity">
+            <option value="Medium" selected>Medium — Urgent Response</option>
+            <option value="High">High — Immediate Threat</option>
+            <option value="Critical">Critical — Life-Safety Emergency</option>
+            <option value="Low">Low — Non-Life-Threatening</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label for="rep-location">Residential / Street Address (Auto-detect or enter manually)</label>
+          <div class="location-input-row">
+            <input id="rep-location" required placeholder="e.g., 353 West St, Hudson River Park" />
+            <button type="button" id="detect-location-btn" class="btn btn-secondary btn-sm">Use GPS</button>
+          </div>
+          <span id="gps-status" class="muted" style="font-size:0.74rem;"></span>
+          <input type="hidden" id="rep-lat" />
+          <input type="hidden" id="rep-lng" />
+        </div>
+        <div class="form-group full">
+          <label for="rep-desc">Description</label>
+          <textarea id="rep-desc" rows="3" required placeholder="Describe hazards, trapped civilians, access routes..."></textarea>
+        </div>
+        <div class="form-group full">
+          <label for="rep-media">Photo or Video Evidence (Optional)</label>
+          <input id="rep-media" type="file" accept="image/*,video/*" />
+        </div>
+        <div class="form-group full">
+          <label class="checkbox-row">
+            <input type="checkbox" id="rep-structural" />
+            <span>Fire or structural collapse danger present</span>
+          </label>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost close-dialog" data-close="report-dialog">Cancel</button>
+        <button type="submit" class="btn btn-primary">Submit Report</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="./vendor/leaflet/leaflet.js"></script>
+  <script src="./js/store.js?v=2.8"></script>
+  <script src="./js/app.js?v=2.8"></script>
+  <script src="./js/map-analytics.js?v=2.8"></script>
+</body>
+</html>
