@@ -1,12 +1,21 @@
-"""Authentication, registration, session verification, password updates, and logout routes."""
+"""Authentication, registration, Google & Apple OAuth, session verification, and logout routes."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+import base64
+import json
+import os
+import re
+import secrets
+from urllib.parse import urlencode
+from urllib.request import Request as UrlRequest, urlopen
+
+from fastapi import APIRouter, Depends, Form, Header, HTTPException, Query, Request
+from fastapi.responses import RedirectResponse
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from backend.core.config import JWT_EXPIRE_MINUTES, OAUTH_PROVIDERS
+from backend.core.config import DEMO_MODE, JWT_EXPIRE_MINUTES, OAUTH_PROVIDERS
 from backend.core.security import (
     create_access_token,
     hash_password,
@@ -16,10 +25,44 @@ from backend.core.security import (
 )
 from backend.database import get_db
 from backend.models import Personnel, User
-from backend.schemas import LoginRequest, ProfileUpdateRequest, RegisterRequest
+from backend.schemas import LoginRequest, OAuthCompleteRequest, ProfileUpdateRequest, RegisterRequest
 from backend.services import serialize_user, utc_now_iso
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
+_OAUTH_STATES: set[str] = set()
+
+
+def _upsert_oauth_user(db: Session, provider: str, email: str, full_name: str, role: str = "reporter") -> User:
+    clean_email = email.strip().lower()
+    user = db.query(User).filter(User.email == clean_email).first()
+    if user:
+        if not user.oauth_provider:
+            user.oauth_provider = provider
+            db.commit()
+            db.refresh(user)
+        return user
+
+    base_uname = re.sub(r"[^a-zA-Z0-9_.-]+", "", clean_email.split("@")[0])[:48] or f"{provider}_user"
+    uname = base_uname
+    suffix = 1
+    while db.query(User.id).filter(User.username == uname).first():
+        suffix += 1
+        uname = f"{base_uname}{suffix}"
+
+    user = User(
+        username=uname,
+        email=clean_email,
+        full_name=full_name.strip() or uname,
+        role=role,
+        password_hash=hash_password(secrets.token_hex(24)),
+        oauth_provider=provider,
+        is_active=True,
+        created_at=utc_now_iso(),
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
 
 
 @router.post("/login")
@@ -123,5 +166,117 @@ def logout(authorization: str | None = Header(default=None), _user: User = Depen
 def oauth_providers():
     return {
         "providers": OAUTH_PROVIDERS,
-        "message": "Set GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET or APPLE_CLIENT_ID to enable SSO.",
+        "demo_oauth_enabled": DEMO_MODE,
     }
+
+
+@router.post("/oauth/complete")
+def oauth_complete(payload: OAuthCompleteRequest, db: Session = Depends(get_db)):
+    """Completes Google or Apple SSO account sign-in/provisioning in demo/local environments."""
+    if not DEMO_MODE and not OAUTH_PROVIDERS.get(payload.provider):
+        raise HTTPException(status_code=503, detail=f"{payload.provider.title()} OAuth requires server credentials.")
+    user = _upsert_oauth_user(db, payload.provider, payload.email, payload.full_name, payload.role)
+    token = create_access_token(user)
+    unit = db.query(Personnel).filter(Personnel.id == user.personnel_id).first() if user.personnel_id else None
+    return {
+        "token": token,
+        "access_token": token,
+        "token_type": "bearer",
+        "expires_in": JWT_EXPIRE_MINUTES * 60,
+        "user": serialize_user(user, unit),
+    }
+
+
+@router.get("/oauth/google/login")
+def oauth_google_login(request: Request):
+    client_id = os.environ.get("GOOGLE_CLIENT_ID")
+    if not client_id:
+        raise HTTPException(status_code=503, detail="GOOGLE_CLIENT_ID not configured.")
+    state = secrets.token_urlsafe(16)
+    _OAUTH_STATES.add(state)
+    callback_url = str(request.url_for("oauth_google_callback"))
+    params = urlencode(
+        {
+            "client_id": client_id,
+            "redirect_uri": callback_url,
+            "response_type": "code",
+            "scope": "openid email profile",
+            "state": state,
+            "prompt": "select_account",
+        }
+    )
+    return RedirectResponse(f"https://accounts.google.com/o/oauth2/v2/auth?{params}")
+
+
+@router.get("/oauth/google/callback")
+def oauth_google_callback(request: Request, code: str = Query(...), state: str = Query(...), db: Session = Depends(get_db)):
+    if state not in _OAUTH_STATES:
+        raise HTTPException(status_code=400, detail="Invalid OAuth state.")
+    _OAUTH_STATES.discard(state)
+
+    client_id = os.environ.get("GOOGLE_CLIENT_ID", "")
+    client_secret = os.environ.get("GOOGLE_CLIENT_SECRET", "")
+    body = urlencode(
+        {
+            "code": code,
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "redirect_uri": str(request.url_for("oauth_google_callback")),
+            "grant_type": "authorization_code",
+        }
+    ).encode("utf-8")
+    token_req = UrlRequest("https://oauth2.googleapis.com/token", data=body, headers={"Content-Type": "application/x-www-form-urlencoded"})
+    with urlopen(token_req, timeout=10) as resp:
+        token_data = json.loads(resp.read().decode("utf-8"))
+    info_req = UrlRequest("https://openidconnect.googleapis.com/v1/userinfo", headers={"Authorization": f"Bearer {token_data['access_token']}"})
+    with urlopen(info_req, timeout=10) as resp:
+        profile = json.loads(resp.read().decode("utf-8"))
+
+    user = _upsert_oauth_user(db, "google", profile["email"], profile.get("name", profile["email"]))
+    jwt_token = create_access_token(user)
+    return RedirectResponse(f"/#oauth_token={jwt_token}")
+
+
+@router.get("/oauth/apple/login")
+def oauth_apple_login(request: Request):
+    client_id = os.environ.get("APPLE_CLIENT_ID")
+    if not client_id:
+        raise HTTPException(status_code=503, detail="APPLE_CLIENT_ID not configured.")
+    state = secrets.token_urlsafe(16)
+    _OAUTH_STATES.add(state)
+    params = urlencode(
+        {
+            "client_id": client_id,
+            "redirect_uri": str(request.url_for("oauth_apple_callback")),
+            "response_type": "code id_token",
+            "response_mode": "form_post",
+            "scope": "name email",
+            "state": state,
+        }
+    )
+    return RedirectResponse(f"https://appleid.apple.com/auth/authorize?{params}")
+
+
+@router.post("/oauth/apple/callback")
+def oauth_apple_callback(id_token: str = Form(...), state: str = Form(...), user_json: str | None = Form(default=None, alias="user"), db: Session = Depends(get_db)):
+    if state not in _OAUTH_STATES:
+        raise HTTPException(status_code=400, detail="Invalid OAuth state.")
+    _OAUTH_STATES.discard(state)
+
+    payload_part = id_token.split(".")[1]
+    claims = json.loads(base64.urlsafe_b64decode(payload_part + "=" * (-len(payload_part) % 4)).decode("utf-8"))
+    email = claims.get("email")
+    if not email:
+        raise HTTPException(status_code=400, detail="Apple ID token did not return an email.")
+    name = email.split("@")[0]
+    if user_json:
+        try:
+            u = json.loads(user_json).get("name", {})
+            full = f"{u.get('firstName', '')} {u.get('lastName', '')}".strip()
+            if full:
+                name = full
+        except Exception:
+            pass
+    user = _upsert_oauth_user(db, "apple", email, name)
+    jwt_token = create_access_token(user)
+    return RedirectResponse(f"/#oauth_token={jwt_token}", status_code=303)

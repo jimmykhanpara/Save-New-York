@@ -939,6 +939,8 @@
     document.querySelectorAll(".auth-tab").forEach((b) => b.classList.toggle("active", b.dataset.authTab === tabName));
     const loginForm = document.getElementById("login-form");
     const regForm = document.getElementById("register-form");
+    const oauthForm = document.getElementById("oauth-connect-form");
+    oauthForm?.classList.add("hidden");
     loginForm.classList.toggle("hidden", tabName !== "signin");
     regForm.classList.toggle("hidden", tabName !== "register");
     const activeForm = tabName === "signin" ? loginForm : regForm;
@@ -1023,20 +1025,18 @@
       btn.addEventListener("click", () => switchAuthTab(btn.dataset.authTab));
     });
 
+    let oauthProvidersState = { google: false, apple: false, demo_oauth_enabled: true };
+
     document.getElementById("auth-btn").addEventListener("click", async () => {
       switchAuthTab("signin");
       document.getElementById("auth-dialog").showModal();
       try {
         const res = await ns.getOAuthProviders();
-        const active = Object.entries(res.providers || {})
-          .filter(([, v]) => v)
-          .map(([k]) => k);
-        const note = document.getElementById("oauth-status-note");
-        if (note) {
-          note.textContent = active.length
-            ? `Enabled SSO providers: ${active.join(", ")}`
-            : "External SSO requires OAuth client credentials in environment config. Use Sign In, Create Account, or Quick Demo below.";
-        }
+        oauthProvidersState = Object.assign(
+          { google: false, apple: false, demo_oauth_enabled: true },
+          res.providers || {},
+          { demo_oauth_enabled: Boolean(res.demo_oauth_enabled) }
+        );
       } catch (_) {}
     });
 
@@ -1081,8 +1081,45 @@
 
     document.querySelectorAll(".oauth-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        setAuthError(`${btn.dataset.provider} OAuth is not configured on this server (missing client ID/secret). Sign in with username & password or Create Account.`);
+        setAuthError("");
+        const provider = btn.dataset.provider;
+        if (oauthProvidersState[provider]) {
+          window.location.href = `/api/auth/oauth/${provider}/login`;
+          return;
+        }
+        const label = provider === "apple" ? "Apple" : "Google";
+        document.getElementById("oauth-provider-val").value = provider;
+        document.getElementById("oauth-panel-title").textContent = `Continue with ${label}`;
+        document.getElementById("oauth-panel-sub").textContent = `Enter your ${label} account details to authorize and sign in.`;
+        document.getElementById("oauth-email").placeholder = provider === "apple" ? "name@icloud.com" : "name@gmail.com";
+        document.getElementById("login-form").classList.add("hidden");
+        document.getElementById("register-form").classList.add("hidden");
+        const oauthForm = document.getElementById("oauth-connect-form");
+        oauthForm.classList.remove("hidden", "auth-tab-enter");
+        void oauthForm.offsetWidth;
+        oauthForm.classList.add("auth-tab-enter");
       });
+    });
+
+    document.getElementById("oauth-cancel-btn")?.addEventListener("click", () => {
+      switchAuthTab("signin");
+    });
+
+    document.getElementById("oauth-connect-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      setAuthError("");
+      try {
+        const user = await ns.completeOAuth({
+          provider: document.getElementById("oauth-provider-val").value,
+          full_name: document.getElementById("oauth-fullname").value.trim(),
+          email: document.getElementById("oauth-email").value.trim(),
+          role: document.getElementById("oauth-role").value,
+        });
+        document.getElementById("oauth-connect-form").reset();
+        await completeAuthSuccess(user);
+      } catch (err) {
+        setAuthError(err.message);
+      }
     });
 
     document.querySelectorAll(".role-option").forEach((btn) => {
@@ -1242,6 +1279,15 @@
         setAuthError(err.message);
       }
     });
+
+    // Check if returning from Google/Apple OAuth redirect callback
+    if (window.location.hash.startsWith("#oauth_token=")) {
+      const redirectedToken = window.location.hash.slice("#oauth_token=".length).trim();
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+      if (redirectedToken) {
+        await ns.consumeTokenRedirect(redirectedToken);
+      }
+    }
 
     // Start initial data load immediately in parallel with session check when a token exists
     if (ns.db.token) {

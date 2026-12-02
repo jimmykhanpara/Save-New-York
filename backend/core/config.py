@@ -28,5 +28,4 @@ CORS_ORIGINS = [
 OAUTH_PROVIDERS = {
     "google": bool(os.environ.get("GOOGLE_CLIENT_ID") and os.environ.get("GOOGLE_CLIENT_SECRET")),
     "apple": bool(os.environ.get("APPLE_CLIENT_ID") and os.environ.get("APPLE_TEAM_ID")),
-    "gmail": bool(os.environ.get("GOOGLE_CLIENT_ID") and os.environ.get("GOOGLE_CLIENT_SECRET")),
 }

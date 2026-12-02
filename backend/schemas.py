@@ -42,6 +42,13 @@ class ProfileUpdateRequest(BaseModel):
     new_password: str | None = Field(default=None, min_length=6, max_length=128)
 
 
+class OAuthCompleteRequest(BaseModel):
+    provider: Literal["google", "apple"]
+    email: str = Field(..., min_length=5, max_length=120)
+    full_name: str = Field(..., min_length=2, max_length=120)
+    role: RoleType = "reporter"
+
+
 class IncidentCreateRequest(BaseModel):
     title: str = Field(..., min_length=3, max_length=200)
     incident_type: CategoryType = "Fire"

@@ -518,7 +518,7 @@ body {
 .modal-header h2 { margin: 0; font-size: 1.05rem; font-weight: 600; }
 .login-brand { display: flex; align-items: center; gap: 12px; }
 
-.oauth-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.oauth-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .oauth-btn {
   display: flex;
   align-items: center;

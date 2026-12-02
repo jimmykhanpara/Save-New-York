@@ -292,3 +292,22 @@ def test_live_map_api_and_media_upload():
         uploaded_path = Path(__file__).resolve().parent.parent / media_url.lstrip("/")
         if uploaded_path.exists():
             uploaded_path.unlink()
+
+        # OAuth providers expose google and apple only (no gmail), and both complete cleanly
+        providers = client.get("/api/auth/oauth/providers").json()["providers"]
+        assert "google" in providers and "apple" in providers and "gmail" not in providers
+
+        g_res = client.post(
+            "/api/auth/oauth/complete",
+            json={"provider": "google", "full_name": "Jimmy Patel", "email": "jimmy.oauth@gmail.com", "role": "reporter"},
+        )
+        assert g_res.status_code == 200
+        assert g_res.json()["user"]["role"] == "reporter"
+        assert "access_token" in g_res.json()
+
+        a_res = client.post(
+            "/api/auth/oauth/complete",
+            json={"provider": "apple", "full_name": "Adarsh Patel", "email": "adarsh.apple@icloud.com", "role": "coordinator"},
+        )
+        assert a_res.status_code == 200
+        assert a_res.json()["user"]["role"] == "coordinator"

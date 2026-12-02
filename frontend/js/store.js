@@ -145,6 +145,22 @@ window.SaveNYC = window.SaveNYC || {};
     return await apiRequest("/api/auth/oauth/providers");
   };
 
+  ns.completeOAuth = async function (payload) {
+    const res = await apiRequest("/api/auth/oauth/complete", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    persistSession(res);
+    return res.user;
+  };
+
+  ns.consumeTokenRedirect = async function (rawToken) {
+    ns.db.token = rawToken;
+    const valid = await ns.verifySession();
+    if (valid) reconnectSSE();
+    return valid;
+  };
+
   ns.getMySubmissions = function () {
     try {
       return JSON.parse(localStorage.getItem(MY_REPORTS_KEY) || "[]");
