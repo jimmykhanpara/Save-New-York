@@ -12,7 +12,8 @@ save_nyc.db-wal
 *.db
 uploads/
 
-# OS / Editor files
+# Local study guides / OS & Editor files
+docs/
 .DS_Store
 Thumbs.db
 *.lnk
