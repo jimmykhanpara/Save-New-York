@@ -20,6 +20,8 @@
   --low-bg: #eff6ff;
   --success: #16a34a;
   --success-bg: #f0fdf4;
+  --ongoing: #ea580c;
+  --ongoing-bg: #fff7ed;
   --glass-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.64) 0%, rgba(226, 232, 240, 0.36) 50%, rgba(255, 255, 255, 0.58) 100%);
   --glass-inner: rgba(255, 255, 255, 0.44);
   --glass-input: rgba(255, 255, 255, 0.56);
@@ -55,6 +57,8 @@
   --low-bg: rgba(59, 130, 246, 0.14);
   --success: #4ade80;
   --success-bg: rgba(34, 197, 94, 0.15);
+  --ongoing: #fb923c;
+  --ongoing-bg: rgba(249, 115, 22, 0.16);
   --glass-bg: linear-gradient(135deg, rgba(24, 24, 27, 0.78) 0%, rgba(10, 10, 12, 0.68) 50%, rgba(36, 36, 40, 0.72) 100%);
   --glass-inner: rgba(28, 28, 32, 0.62);
   --glass-input: rgba(10, 10, 12, 0.72);
@@ -263,6 +267,12 @@ body {
 [data-theme="dark"] .pill-critical { border-color: rgba(248, 113, 113, 0.32); }
 [data-theme="dark"] .pill-high { border-color: rgba(251, 191, 36, 0.32); }
 [data-theme="dark"] .pill-success { border-color: rgba(74, 222, 128, 0.32); }
+[data-theme="dark"] .pill-status-resolved { border-color: rgba(74, 222, 128, 0.38); }
+[data-theme="dark"] .pill-status-ongoing { border-color: rgba(251, 146, 60, 0.38); }
+[data-theme="dark"] .pill-status-pending { border-color: rgba(248, 113, 113, 0.38); }
+[data-theme="dark"] .h-step.done { background: var(--success-bg); border-color: rgba(74, 222, 128, 0.35); }
+[data-theme="dark"] .h-step.current.is-ongoing { background: var(--ongoing-bg); border-color: rgba(251, 146, 60, 0.38); }
+[data-theme="dark"] .h-step.current.is-pending { background: var(--critical-bg); border-color: rgba(248, 113, 113, 0.38); }
 .panel { padding: 20px; }
 .card-header-row { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .card-header-row h3, .panel h2, .panel h3 { margin: 0; font-size: 1rem; font-weight: 600; }
@@ -298,8 +308,10 @@ body {
 /* Horizontal 5-Step Progress Bar */
 .h-stepper { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 18px 0; }
 .h-step { padding: 10px 12px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg); opacity: 0.55; }
-.h-step.done { opacity: 1; border-color: #bbf7d0; background: var(--success-bg); }
+.h-step.done { opacity: 1; border-color: rgba(22, 163, 74, 0.38); background: var(--success-bg); }
 .h-step.current { opacity: 1; border-color: #bfdbfe; background: var(--primary-soft); }
+.h-step.current.is-ongoing { opacity: 1; border-color: rgba(234, 88, 12, 0.4); background: var(--ongoing-bg); }
+.h-step.current.is-pending { opacity: 1; border-color: rgba(220, 38, 38, 0.4); background: var(--critical-bg); }
 .h-step-title { display: block; font-size: 0.78rem; font-weight: 600; color: var(--text); }
 .h-step-sub { display: block; font-size: 0.71rem; color: var(--muted); margin-top: 2px; }
 
@@ -342,6 +354,9 @@ body {
 .pill-low { background: var(--low-bg); color: var(--low); }
 .pill-success { background: var(--success-bg); color: var(--success); }
 .pill-neutral { background: var(--surface-subtle); color: var(--text-secondary); }
+.pill-status-resolved { background: var(--success-bg); color: var(--success); border: 1px solid rgba(22, 163, 74, 0.34); font-weight: 600; }
+.pill-status-ongoing { background: var(--ongoing-bg); color: var(--ongoing); border: 1px solid rgba(234, 88, 12, 0.34); font-weight: 600; }
+.pill-status-pending { background: var(--critical-bg); color: var(--critical); border: 1px solid rgba(220, 38, 38, 0.36); font-weight: 600; }
 
 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; }
 .dot-critical { background: var(--critical); }
@@ -361,6 +376,12 @@ body {
 .btn-secondary:hover { background: var(--surface-subtle); }
 .btn-ghost { background: transparent; color: var(--text-secondary); }
 .btn-ghost:hover { background: var(--surface-subtle); color: var(--text); }
+.btn-resolved { background: #16a34a; color: #ffffff; border-color: #15803d; font-weight: 600; }
+.btn-resolved:hover { background: #15803d; box-shadow: 0 4px 12px rgba(22, 163, 74, 0.28); }
+.btn-ongoing { background: #ea580c; color: #ffffff; border-color: #c2410c; font-weight: 600; }
+.btn-ongoing:hover { background: #c2410c; box-shadow: 0 4px 12px rgba(234, 88, 12, 0.28); }
+.btn-pending { background: #dc2626; color: #ffffff; border-color: #b91c1c; font-weight: 600; }
+.btn-pending:hover { background: #b91c1c; box-shadow: 0 4px 12px rgba(220, 38, 38, 0.28); }
 .icon-btn { width: 30px; height: 30px; border-radius: 6px; border: none; background: transparent; color: var(--muted); cursor: pointer; display: grid; place-items: center; transition: background-color 0.14s ease, color 0.14s ease, transform 0.14s ease; }
 .icon-btn:hover { background: var(--surface-subtle); color: var(--text); transform: scale(1.06); }
 

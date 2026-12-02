@@ -21,6 +21,12 @@
     return STATUS_DISPLAY[raw] || raw;
   }
 
+  function statusPillClass(raw) {
+    if (raw === "Resolved") return "pill-status-resolved";
+    if (raw === "Reported" || !raw) return "pill-status-pending";
+    return "pill-status-ongoing";
+  }
+
   const ROLE_DISPLAY = {
     citizen: "Public Citizen",
     coordinator: "Command Coordinator",
@@ -286,7 +292,12 @@
         <div class="h-stepper">
           ${steps
             .map((s, idx) => {
-              const cls = idx < stepIdx ? "done" : idx === stepIdx ? "current" : "";
+              const cls =
+                target.status === "Resolved" || idx < stepIdx
+                  ? "done"
+                  : idx === stepIdx
+                    ? `current ${target.status === "Reported" ? "is-pending" : "is-ongoing"}`
+                    : "";
               return `<div class="h-step ${cls}"><span class="h-step-title">${s.label}</span><span class="h-step-sub">${s.sub}</span></div>`;
             })
             .join("")}
@@ -326,7 +337,7 @@
         <td><span class="inc-title">${ns.escapeHtml(i.title)}</span><span class="inc-sub">${ns.escapeHtml(i.incident_type)}</span></td>
         <td>${ns.escapeHtml(i.borough)}</td>
         <td><span class="pill pill-${i.severity.toLowerCase()}">${ns.escapeHtml(i.severity)}</span></td>
-        <td><span class="pill pill-neutral">${displayStatus(i.status)}</span></td>
+        <td><span class="pill ${statusPillClass(i.status)}">${displayStatus(i.status)}</span></td>
         <td><span class="muted">${ns.formatDateTime(i.reported_at)}</span></td>
       </tr>`
       )
@@ -375,7 +386,7 @@
             <strong style="font-size:0.9rem;">${ns.escapeHtml(inc.title)}</strong>
             <span class="inc-sub"><strong>Reported By:</strong> ${ns.escapeHtml(inc.reporter_name || "Citizen Report")} · ${ns.escapeHtml(inc.location_text)}, ${ns.escapeHtml(inc.borough)}</span>
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-              <span class="pill pill-neutral">${displayStatus(inc.status)}</span>
+              <span class="pill ${statusPillClass(inc.status)}">${displayStatus(inc.status)}</span>
               ${teamBadge}
             </div>
             <div style="display:flex; gap:6px; margin-top:4px;">
@@ -438,7 +449,7 @@
             </td>
             <td><span class="pill pill-${inc.severity.toLowerCase()}">${ns.escapeHtml(inc.severity)}</span></td>
             <td><span class="score-num">${inc.priority_score}</span></td>
-            <td><span class="pill pill-neutral">${displayStatus(inc.status)}</span></td>
+            <td><span class="pill ${statusPillClass(inc.status)}">${displayStatus(inc.status)}</span></td>
             <td>${unit}</td>
           </tr>
         `;
@@ -577,8 +588,9 @@
               ${chain
                 .map((st, idx) => {
                   const isCurrent = st === inc.status;
-                  const isNext = idx === curIdx + 1 || st === "Resolved";
-                  return `<button class="btn btn-sm ${isCurrent ? "btn-primary" : isNext ? "btn-secondary" : "btn-ghost"} duty-step-btn" data-id="${inc.id}" data-status="${st}">${displayStatus(st)}</button>`;
+                  const isNext = idx === curIdx + 1;
+                  const btnCls = st === "Resolved" ? "btn-resolved" : isCurrent ? "btn-ongoing" : isNext ? "btn-secondary" : "btn-ghost";
+                  return `<button class="btn btn-sm ${btnCls} duty-step-btn" data-id="${inc.id}" data-status="${st}">${displayStatus(st)}</button>`;
                 })
                 .join("")}
             </div>
@@ -713,7 +725,7 @@
             </div>
           </div>
           <div class="modal-actions" style="margin-top:8px;">
-            <button class="btn btn-secondary btn-sm" id="save-triage-btn">Verify &amp; Save</button>
+            <button class="btn ${inc.status === "Reported" ? "btn-pending" : "btn-secondary"} btn-sm" id="save-triage-btn">${inc.status === "Reported" ? "Approve & Verify" : "Verify & Save"}</button>
           </div>
           <div class="form-grid" style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
             <div class="form-group">
@@ -772,7 +784,7 @@
           <h4>Field Dispatch Progress</h4>
           <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
             ${["Accepted", "En Route", "On Scene", "In Progress", "Resolved"]
-              .map((st) => `<button class="btn btn-sm ${st === inc.status ? "btn-primary" : "btn-secondary"} drawer-status-btn" data-status="${st}">${displayStatus(st)}</button>`)
+              .map((st) => `<button class="btn btn-sm ${st === "Resolved" ? "btn-resolved" : st === inc.status ? "btn-ongoing" : "btn-secondary"} drawer-status-btn" data-status="${st}">${displayStatus(st)}</button>`)
               .join("")}
           </div>
           <div style="display:flex; gap:8px;">
@@ -812,7 +824,7 @@
     body.innerHTML = `
       <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
         <span class="pill pill-${inc.severity.toLowerCase()}">${ns.escapeHtml(inc.severity)}</span>
-        <span class="pill pill-neutral">${displayStatus(inc.status)}</span>
+        <span class="pill ${statusPillClass(inc.status)}">${displayStatus(inc.status)}</span>
         <span class="pill pill-neutral">Score: <strong class="score-num">${inc.priority_score}</strong></span>
       </div>
       <p style="margin:0; font-size:0.86rem; color:var(--text-secondary);">${ns.escapeHtml(inc.description)}</p>
