@@ -19,7 +19,9 @@ Double-click **`launch.bat`** or run:
 - `backend/core/` — Configuration (`config.py`), HS256 JWT + PBKDF2 + RBAC (`security.py`), thread-safe SSE broadcaster (`events.py`)
 - `backend/routers/` — Modular routers: `auth.py`, `public.py`, `incidents.py`, `personnel.py`, `analytics.py`, `events.py`
 - `backend/models.py` & `backend/schemas.py` & `backend/services.py` — SQLAlchemy ORM, Pydantic v2 validation, AI threat scoring, Smart Priority Score, Haversine duplicate detection
-- `frontend/` — Role-aware Enterprise UI (Citizen Portal, Coordinator Dashboard, Situation Reporter, Person on Duty, Live NYC Map, Analytics, Audit History)
+- `frontend/` — Role-aware UI (Citizen Portal, Coordinator Command Center, Field Observer, Rescue Officer, Live NYC Map, Analytics, Activity Log, True-Black Dark Mode & Google/Apple SSO)
+- `docs/` — Project documentation, abstract, feature catalog, code study guide, and interview master pack
+- `tests/` — Automated FastAPI + SQLAlchemy integration tests (`tests/test_fastapi.py`)
 
 ## Demo Accounts (Sign In or Register New Accounts in the UI)
 

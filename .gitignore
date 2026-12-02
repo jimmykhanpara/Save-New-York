@@ -12,9 +12,6 @@ save_nyc.db-wal
 *.db
 uploads/
 
-# Separate Mid-Evaluation Prototype (excluded from main project repo)
-mid_eval_prototype/
-
 # OS / Editor files
 .DS_Store
 Thumbs.db
