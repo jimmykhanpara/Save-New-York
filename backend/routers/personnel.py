@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from backend.core.events import BROADCASTER
 from backend.core.security import require_coordinator, require_roles, require_staff
 from backend.database import get_db
-from backend.models import IncidentLog, Personnel, User
+from backend.models import Incident, IncidentLog, Personnel, User
 from backend.schemas import PersonnelCreateRequest, PersonnelStatusRequest
 from backend.services import BOROUGH_COORDS, serialize_personnel, utc_now_iso
 
@@ -81,6 +81,12 @@ def update_personnel_status(
     p.status = payload.status
     if payload.status in ("Available", "On Leave"):
         p.active_incident_id = None
+        if prev_inc_id:
+            prev_inc = db.query(Incident).filter(Incident.id == prev_inc_id).first()
+            if prev_inc and prev_inc.assigned_personnel_id == p.id and prev_inc.status != "Resolved":
+                prev_inc.assigned_personnel_id = None
+                prev_inc.assigned_department = None
+                prev_inc.status = "Under Review"
 
     if prev_inc_id:
         db.add(

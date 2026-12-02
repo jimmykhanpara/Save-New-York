@@ -12,10 +12,11 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 
 from backend.core.config import APP_TITLE, APP_VERSION, CORS_ORIGINS, FRONTEND_DIR, UPLOAD_DIR
 from backend.core.events import BROADCASTER
-from backend.database import Base, SessionLocal, engine, ensure_schema_migrations
+from backend.database import Base, SessionLocal, engine, ensure_schema_migrations, is_sqlite
 from backend.routers import analytics, auth, events, incidents, personnel, public
 from backend.services import seed_database
 
@@ -31,6 +32,9 @@ async def lifespan(_: FastAPI):
     finally:
         db.close()
     yield
+    if is_sqlite:
+        with engine.begin() as conn:
+            conn.execute(text("PRAGMA wal_checkpoint(TRUNCATE);"))
 
 
 def create_app() -> FastAPI:

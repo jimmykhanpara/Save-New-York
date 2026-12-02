@@ -692,6 +692,9 @@
       : "";
 
     const availableUnits = ns.db.personnel.filter((p) => p.status === "Available" || p.id === inc.assigned_personnel_id);
+    const busyUnits = ns.db.personnel.filter((p) => p.status !== "Available" && p.id !== inc.assigned_personnel_id);
+    const selectedUnit = availableUnits.find((u) => u.id === inc.assigned_personnel_id) || availableUnits[0] || null;
+    const initialDept = inc.assigned_department || (selectedUnit ? selectedUnit.department : "Fire");
     const coordControls =
       isCoord && inc.status !== "Resolved"
         ? `
@@ -716,15 +719,18 @@
             <div class="form-group">
               <label>Department</label>
               <select id="assign-dept">
-                ${["Fire", "Medical", "Police", "Disaster Response"].map((d) => `<option value="${d}" ${d === inc.assigned_department ? "selected" : ""}>${d}</option>`).join("")}
+                ${["Fire", "Medical", "Police", "Disaster Response"].map((d) => `<option value="${d}" ${d === initialDept ? "selected" : ""}>${d}</option>`).join("")}
               </select>
             </div>
             <div class="form-group">
               <label>Available Unit</label>
               <select id="assign-unit">
                 ${availableUnits.length
-                  ? availableUnits.map((u) => `<option value="${u.id}" ${u.id === inc.assigned_personnel_id ? "selected" : ""}>${ns.escapeHtml(u.name)} (${u.department})</option>`).join("")
+                  ? availableUnits.map((u) => `<option value="${u.id}" data-dept="${ns.escapeHtml(u.department)}" ${selectedUnit && u.id === selectedUnit.id ? "selected" : ""}>${ns.escapeHtml(u.name)} (${ns.escapeHtml(u.department)})</option>`).join("")
                   : `<option value="">No available units</option>`}
+                ${busyUnits.length
+                  ? `<optgroup label="Currently Busy / Off Duty">${busyUnits.map((u) => `<option value="" disabled>${ns.escapeHtml(u.name)} — ${ns.escapeHtml(u.status)}</option>`).join("")}</optgroup>`
+                  : ""}
               </select>
             </div>
           </div>
@@ -851,8 +857,19 @@
       }
     });
 
+    document.getElementById("assign-unit")?.addEventListener("change", (e) => {
+      const opt = e.target.selectedOptions[0];
+      const unitDept = opt?.dataset?.dept;
+      const deptSelect = document.getElementById("assign-dept");
+      if (unitDept && deptSelect) deptSelect.value = unitDept;
+    });
+
     document.getElementById("assign-unit-btn")?.addEventListener("click", async () => {
       const unitId = Number(document.getElementById("assign-unit").value);
+      if (!unitId) {
+        ns.toast("Select an available rescue unit first.");
+        return;
+      }
       const dept = document.getElementById("assign-dept").value;
       try {
         await ns.assignPersonnel(incId, unitId, dept);
