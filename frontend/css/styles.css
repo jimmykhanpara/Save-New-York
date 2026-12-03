@@ -705,6 +705,29 @@ body {
 .form-group textarea:not(:placeholder-shown):valid {
   border-color: rgba(22, 163, 74, 0.55);
 }
+.password-wrap { position: relative; display: flex; align-items: center; }
+.password-wrap input { width: 100%; padding-right: 36px; }
+.password-wrap input:focus { transform: none; }
+.pw-toggle-btn {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: color 0.16s ease, background-color 0.16s ease;
+}
+.pw-toggle-btn:hover { color: var(--text); background: var(--surface-subtle); }
+.pw-toggle-btn[aria-pressed="true"] { color: var(--primary); }
 .checkbox-row { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 

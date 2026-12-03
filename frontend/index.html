@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="./css/styles.css?v=3.0" />
+  <link rel="stylesheet" href="./css/styles.css?v=3.1" />
   <link rel="stylesheet" href="./vendor/leaflet/leaflet.css" />
 </head>
 <body>
@@ -425,11 +425,17 @@
         </div>
         <div class="form-group">
           <label for="login-password">Password</label>
-          <input id="login-password" type="password" autocomplete="current-password" required placeholder="Enter password" />
+          <div class="password-wrap">
+            <input id="login-password" type="password" autocomplete="current-password" required placeholder="Enter password" />
+            <button type="button" class="pw-toggle-btn" data-toggle-pw="login-password" aria-label="Show password" aria-pressed="false"></button>
+          </div>
         </div>
         <div class="form-group" id="login-pin-group">
           <label for="login-pin">Role Access PIN <span class="muted">(4 digits — Staff only)</span></label>
-          <input id="login-pin" type="password" inputmode="numeric" maxlength="4" pattern="\d{4}" autocomplete="off" placeholder="Leave blank for Citizen" />
+          <div class="password-wrap">
+            <input id="login-pin" type="password" inputmode="numeric" maxlength="4" pattern="\d{4}" autocomplete="off" placeholder="Leave blank for Citizen" />
+            <button type="button" class="pw-toggle-btn" data-toggle-pw="login-pin" aria-label="Show PIN" aria-pressed="false"></button>
+          </div>
         </div>
         <button type="submit" class="btn btn-primary">Sign In</button>
       </form>
@@ -450,7 +456,10 @@
         </div>
         <div class="form-group">
           <label for="reg-password">Password (min 6 chars)</label>
-          <input id="reg-password" type="password" required minlength="6" placeholder="••••••••" />
+          <div class="password-wrap">
+            <input id="reg-password" type="password" required minlength="6" placeholder="••••••••" />
+            <button type="button" class="pw-toggle-btn" data-toggle-pw="reg-password" aria-label="Show password" aria-pressed="false"></button>
+          </div>
         </div>
         <div class="form-group">
           <label for="reg-role">Account Role</label>
@@ -463,7 +472,10 @@
         </div>
         <div class="form-group full hidden" id="reg-pin-group">
           <label for="reg-pin">Staff Role Access PIN (4 digits)</label>
-          <input id="reg-pin" type="password" inputmode="numeric" maxlength="4" pattern="\d{4}" autocomplete="off" placeholder="Enter 4-digit role PIN" />
+          <div class="password-wrap">
+            <input id="reg-pin" type="password" inputmode="numeric" maxlength="4" pattern="\d{4}" autocomplete="off" placeholder="Enter 4-digit role PIN" />
+            <button type="button" class="pw-toggle-btn" data-toggle-pw="reg-pin" aria-label="Show PIN" aria-pressed="false"></button>
+          </div>
         </div>
         <div class="form-group full">
           <button type="submit" class="btn btn-primary">Create Account &amp; Sign In</button>
@@ -665,7 +677,7 @@
 
   <script src="./vendor/leaflet/leaflet.js"></script>
   <script src="./js/store.js?v=3.1"></script>
-  <script src="./js/app.js?v=3.1"></script>
+  <script src="./js/app.js?v=3.2"></script>
   <script src="./js/map-analytics.js?v=3.0"></script>
 </body>
 </html>

@@ -975,8 +975,27 @@
     }
   }
 
+  const EYE_OPEN_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>`;
+  const EYE_OFF_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.8 21.8 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 7 11 7a21.77 21.77 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
+
+  function setPwToggleState(btn, input, isVisible) {
+    input.type = isVisible ? "text" : "password";
+    btn.innerHTML = isVisible ? EYE_OFF_SVG : EYE_OPEN_SVG;
+    btn.setAttribute("aria-pressed", String(isVisible));
+    const kind = input.id.includes("pin") ? "PIN" : "password";
+    btn.setAttribute("aria-label", isVisible ? `Hide ${kind}` : `Show ${kind}`);
+  }
+
+  function resetPasswordVisibility() {
+    document.querySelectorAll("[data-toggle-pw]").forEach((btn) => {
+      const input = document.getElementById(btn.dataset.togglePw);
+      if (input) setPwToggleState(btn, input, false);
+    });
+  }
+
   function switchAuthTab(tabName) {
     setAuthError("");
+    resetPasswordVisibility();
     document.querySelectorAll(".auth-tab").forEach((b) => b.classList.toggle("active", b.dataset.authTab === tabName));
     const loginForm = document.getElementById("login-form");
     const regForm = document.getElementById("register-form");
@@ -992,6 +1011,7 @@
   }
 
   async function completeAuthSuccess(user) {
+    resetPasswordVisibility();
     document.getElementById("auth-dialog").close();
     const items = NAV_BY_ROLE[user.role] || NAV_BY_ROLE.citizen;
     activeTab = items[0].id;
@@ -1065,6 +1085,16 @@
 
     document.querySelectorAll(".auth-tab").forEach((btn) => {
       btn.addEventListener("click", () => switchAuthTab(btn.dataset.authTab));
+    });
+
+    document.querySelectorAll("[data-toggle-pw]").forEach((btn) => {
+      const input = document.getElementById(btn.dataset.togglePw);
+      if (!input) return;
+      setPwToggleState(btn, input, false);
+      btn.addEventListener("click", () => {
+        const nextVisible = input.type === "password";
+        setPwToggleState(btn, input, nextVisible);
+      });
     });
 
     let oauthProvidersState = { google: false, apple: false, demo_oauth_enabled: true };
