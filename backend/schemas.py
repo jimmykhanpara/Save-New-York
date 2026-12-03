@@ -24,6 +24,7 @@ DepartmentType = Literal["Fire", "Medical", "Police", "Disaster Response"]
 class LoginRequest(BaseModel):
     username: str = Field(..., min_length=1, max_length=120)
     password: str = Field(..., min_length=1, max_length=128)
+    role_pin: str | None = Field(default=None, pattern=r"^\d{4}$")
 
 
 class RegisterRequest(BaseModel):
@@ -31,7 +32,8 @@ class RegisterRequest(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=120)
     email: str | None = Field(default=None, max_length=120)
     password: str = Field(..., min_length=6, max_length=128)
-    role: RoleType = "reporter"
+    role: RoleType = "citizen"
+    role_pin: str | None = Field(default=None, pattern=r"^\d{4}$")
     personnel_id: int | None = Field(default=None, ge=1)
 
 
@@ -46,7 +48,6 @@ class OAuthCompleteRequest(BaseModel):
     provider: Literal["google", "apple"]
     email: str = Field(..., min_length=5, max_length=120)
     full_name: str = Field(..., min_length=2, max_length=120)
-    role: RoleType = "reporter"
 
 
 class IncidentCreateRequest(BaseModel):

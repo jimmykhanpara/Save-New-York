@@ -29,3 +29,9 @@ OAUTH_PROVIDERS = {
     "google": bool(os.environ.get("GOOGLE_CLIENT_ID") and os.environ.get("GOOGLE_CLIENT_SECRET")),
     "apple": bool(os.environ.get("APPLE_CLIENT_ID") and os.environ.get("APPLE_TEAM_ID")),
 }
+
+ROLE_ACCESS_PINS = {
+    "coordinator": os.environ.get("COORDINATOR_PIN", "4101"),
+    "reporter": os.environ.get("REPORTER_PIN", "4202"),
+    "responder": os.environ.get("RESPONDER_PIN", "4303"),
+}

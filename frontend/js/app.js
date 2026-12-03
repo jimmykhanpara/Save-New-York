@@ -963,6 +963,18 @@
     }
   }
 
+  function syncRegPinVisibility() {
+    const role = document.getElementById("reg-role")?.value || "citizen";
+    const pinGroup = document.getElementById("reg-pin-group");
+    const pinInput = document.getElementById("reg-pin");
+    const needsPin = role !== "citizen";
+    if (pinGroup) pinGroup.classList.toggle("hidden", !needsPin);
+    if (pinInput) {
+      pinInput.required = needsPin;
+      if (!needsPin) pinInput.value = "";
+    }
+  }
+
   function switchAuthTab(tabName) {
     setAuthError("");
     document.querySelectorAll(".auth-tab").forEach((b) => b.classList.toggle("active", b.dataset.authTab === tabName));
@@ -972,6 +984,7 @@
     oauthForm?.classList.add("hidden");
     loginForm.classList.toggle("hidden", tabName !== "signin");
     regForm.classList.toggle("hidden", tabName !== "register");
+    if (tabName === "register") syncRegPinVisibility();
     const activeForm = tabName === "signin" ? loginForm : regForm;
     activeForm.classList.remove("auth-tab-enter");
     void activeForm.offsetWidth;
@@ -1075,7 +1088,8 @@
       try {
         const username = document.getElementById("login-username").value.trim();
         const password = document.getElementById("login-password").value;
-        const user = await ns.login(username, password);
+        const rolePin = document.getElementById("login-pin")?.value.trim() || null;
+        const user = await ns.login(username, password, rolePin);
         document.getElementById("login-form").reset();
         await completeAuthSuccess(user);
       } catch (err) {
@@ -1083,18 +1097,28 @@
       }
     });
 
+    document.getElementById("reg-role")?.addEventListener("change", syncRegPinVisibility);
+    document.getElementById("reg-role")?.addEventListener("input", syncRegPinVisibility);
+    syncRegPinVisibility();
+
     document.getElementById("register-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       setAuthError("");
       try {
-        const user = await ns.register({
+        const role = document.getElementById("reg-role").value;
+        const payload = {
           full_name: document.getElementById("reg-fullname").value.trim(),
           username: document.getElementById("reg-username").value.trim(),
           email: document.getElementById("reg-email").value.trim() || null,
           password: document.getElementById("reg-password").value,
-          role: document.getElementById("reg-role").value,
-        });
+          role,
+        };
+        if (role !== "citizen") {
+          payload.role_pin = document.getElementById("reg-pin")?.value.trim() || "";
+        }
+        const user = await ns.register(payload);
         document.getElementById("register-form").reset();
+        syncRegPinVisibility();
         await completeAuthSuccess(user);
       } catch (err) {
         setAuthError(err.message);
@@ -1119,7 +1143,7 @@
         const label = provider === "apple" ? "Apple" : "Google";
         document.getElementById("oauth-provider-val").value = provider;
         document.getElementById("oauth-panel-title").textContent = `Continue with ${label}`;
-        document.getElementById("oauth-panel-sub").textContent = `Enter your ${label} account details to authorize and sign in.`;
+        document.getElementById("oauth-panel-sub").textContent = `Enter your ${label} account details to authorize and sign in as a Public Citizen.`;
         document.getElementById("oauth-email").placeholder = provider === "apple" ? "name@icloud.com" : "name@gmail.com";
         document.getElementById("login-form").classList.add("hidden");
         document.getElementById("register-form").classList.add("hidden");
@@ -1142,25 +1166,12 @@
           provider: document.getElementById("oauth-provider-val").value,
           full_name: document.getElementById("oauth-fullname").value.trim(),
           email: document.getElementById("oauth-email").value.trim(),
-          role: document.getElementById("oauth-role").value,
         });
         document.getElementById("oauth-connect-form").reset();
         await completeAuthSuccess(user);
       } catch (err) {
         setAuthError(err.message);
       }
-    });
-
-    document.querySelectorAll(".role-option").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        setAuthError("");
-        try {
-          const user = await ns.loginAsRole(btn.dataset.role);
-          await completeAuthSuccess(user);
-        } catch (err) {
-          setAuthError(err.message);
-        }
-      });
     });
 
     document.getElementById("open-add-unit-btn")?.addEventListener("click", () => {

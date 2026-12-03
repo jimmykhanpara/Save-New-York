@@ -103,10 +103,14 @@ window.SaveNYC = window.SaveNYC || {};
     }
   };
 
-  ns.login = async function (username, password) {
+  ns.login = async function (username, password, rolePin = null) {
+    const body = { username, password };
+    if (rolePin) {
+      body.role_pin = rolePin;
+    }
     const res = await apiRequest("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify(body),
     });
     persistSession(res);
     return res.user;
@@ -133,13 +137,6 @@ window.SaveNYC = window.SaveNYC || {};
     reconnectSSE();
   };
 
-  ns.loginAsRole = async function (role) {
-    if (role === "citizen") {
-      await ns.logout();
-      return CITIZEN_PROFILE;
-    }
-    return await ns.login(role, "pass123");
-  };
 
   ns.getOAuthProviders = async function () {
     return await apiRequest("/api/auth/oauth/providers");

@@ -7,11 +7,14 @@ import json
 import os
 import re
 import secrets
+import hmac
 from urllib.parse import urlencode
 from urllib.request import Request as UrlRequest, urlopen
 
+
 from fastapi import APIRouter, Depends, Form, Header, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
+from backend.core.config import ROLE_ACCESS_PINS 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
@@ -31,11 +34,26 @@ from backend.services import serialize_user, utc_now_iso
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 _OAUTH_STATES: set[str] = set()
 
+def _verify_role_pin(role: str, provided_pin: str | None) -> None:
+    expected = ROLE_ACCESS_PINS.get(role)
+    if not expected:
+        return  # Citizen role requires no PIN
+    if not provided_pin or not hmac.compare_digest(provided_pin.strip(), expected):
+        raise HTTPException(
+            status_code=403,
+            detail=f"Valid 4-digit access PIN required for {role} role.",
+        )
 
-def _upsert_oauth_user(db: Session, provider: str, email: str, full_name: str, role: str = "reporter") -> User:
+
+def _upsert_oauth_user(db: Session, provider: str, email: str, full_name: str) -> User:
     clean_email = email.strip().lower()
     user = db.query(User).filter(User.email == clean_email).first()
     if user:
+        if user.role in ROLE_ACCESS_PINS:
+            raise HTTPException(
+                status_code=403,
+                detail="Google and Apple sign-in are only available for citizen accounts. Staff must sign in with username, password, and role PIN.",
+            )
         if not user.oauth_provider:
             user.oauth_provider = provider
             db.commit()
@@ -53,7 +71,7 @@ def _upsert_oauth_user(db: Session, provider: str, email: str, full_name: str, r
         username=uname,
         email=clean_email,
         full_name=full_name.strip() or uname,
-        role=role,
+        role="citizen",
         password_hash=hash_password(secrets.token_hex(24)),
         oauth_provider=provider,
         is_active=True,
@@ -75,6 +93,8 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     )
     if not user or not user.is_active or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid username/email or password.")
+
+    _verify_role_pin(user.role, payload.role_pin)
 
     token = create_access_token(user)
     unit = db.query(Personnel).filter(Personnel.id == user.personnel_id).first() if user.personnel_id else None
@@ -102,6 +122,8 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
         unit = db.query(Personnel).filter(Personnel.id == payload.personnel_id).first()
         if not unit:
             raise HTTPException(status_code=404, detail="Selected personnel unit not found.")
+
+    _verify_role_pin(payload.role, payload.role_pin)
 
     user = User(
         username=uname,
@@ -175,7 +197,7 @@ def oauth_complete(payload: OAuthCompleteRequest, db: Session = Depends(get_db))
     """Completes Google or Apple SSO account sign-in/provisioning in demo/local environments."""
     if not DEMO_MODE and not OAUTH_PROVIDERS.get(payload.provider):
         raise HTTPException(status_code=503, detail=f"{payload.provider.title()} OAuth requires server credentials.")
-    user = _upsert_oauth_user(db, payload.provider, payload.email, payload.full_name, payload.role)
+    user = _upsert_oauth_user(db, payload.provider, payload.email, payload.full_name)
     token = create_access_token(user)
     unit = db.query(Personnel).filter(Personnel.id == user.personnel_id).first() if user.personnel_id else None
     return {

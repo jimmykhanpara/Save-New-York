@@ -16,8 +16,19 @@ def _auth_headers(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-def _login(client: TestClient, username: str, password: str = "pass123") -> str:
-    res = client.post("/api/auth/login", json={"username": username, "password": password})
+ROLE_PINS = {
+    "coordinator": "4101",
+    "reporter": "4202",
+    "responder": "4303",
+}
+
+
+def _login(client: TestClient, username: str, password: str = "pass123", role_pin: str | None = None) -> str:
+    pin = role_pin if role_pin is not None else ROLE_PINS.get(username)
+    payload = {"username": username, "password": password}
+    if pin:
+        payload["role_pin"] = pin
+    res = client.post("/api/auth/login", json=payload)
     assert res.status_code == 200
     body = res.json()
     assert "access_token" in body and "token" in body
@@ -71,6 +82,44 @@ def test_health_public_and_rbac_isolation():
 
 def test_registration_profile_logout_and_role_permissions():
     with TestClient(app) as client:
+        # Staff login fails without role PIN or with wrong role PIN
+        assert client.post("/api/auth/login", json={"username": "coordinator", "password": "pass123"}).status_code == 403
+        assert client.post(
+            "/api/auth/login",
+            json={"username": "coordinator", "password": "pass123", "role_pin": "9999"},
+        ).status_code == 403
+
+        # Staff registration requires valid role PIN; citizen requires none
+        assert client.post(
+            "/api/auth/register",
+            json={
+                "username": "maya.lopez",
+                "full_name": "Maya Lopez",
+                "email": "maya@nyc.gov",
+                "password": "securePassword99",
+                "role": "reporter",
+            },
+        ).status_code == 403
+
+        citizen_reg = client.post(
+            "/api/auth/register",
+            json={
+                "username": "nyc.citizen1",
+                "full_name": "NYC Citizen",
+                "email": "citizen1@nyc.gov",
+                "password": "securePassword99",
+                "role": "citizen",
+            },
+        )
+        assert citizen_reg.status_code == 201
+        assert citizen_reg.json()["user"]["role"] == "citizen"
+
+        # Citizen login succeeds without PIN
+        assert client.post(
+            "/api/auth/login",
+            json={"username": "nyc.citizen1", "password": "securePassword99"},
+        ).status_code == 200
+
         reg = client.post(
             "/api/auth/register",
             json={
@@ -79,6 +128,7 @@ def test_registration_profile_logout_and_role_permissions():
                 "email": "maya@nyc.gov",
                 "password": "securePassword99",
                 "role": "reporter",
+                "role_pin": ROLE_PINS["reporter"],
             },
         )
         assert reg.status_code == 201
@@ -92,6 +142,7 @@ def test_registration_profile_logout_and_role_permissions():
                 "full_name": "Maya Two",
                 "password": "securePassword99",
                 "role": "reporter",
+                "role_pin": ROLE_PINS["reporter"],
             },
         )
         assert dup.status_code == 409
@@ -293,21 +344,28 @@ def test_live_map_api_and_media_upload():
         if uploaded_path.exists():
             uploaded_path.unlink()
 
-        # OAuth providers expose google and apple only (no gmail), and both complete cleanly
+        # OAuth providers expose google and apple only (no gmail), and assign citizen role only
         providers = client.get("/api/auth/oauth/providers").json()["providers"]
         assert "google" in providers and "apple" in providers and "gmail" not in providers
 
         g_res = client.post(
             "/api/auth/oauth/complete",
-            json={"provider": "google", "full_name": "Jimmy Patel", "email": "jimmy.oauth@gmail.com", "role": "reporter"},
+            json={"provider": "google", "full_name": "Jimmy Patel", "email": "jimmy.oauth@gmail.com"},
         )
         assert g_res.status_code == 200
-        assert g_res.json()["user"]["role"] == "reporter"
+        assert g_res.json()["user"]["role"] == "citizen"
         assert "access_token" in g_res.json()
 
         a_res = client.post(
             "/api/auth/oauth/complete",
-            json={"provider": "apple", "full_name": "Adarsh Patel", "email": "adarsh.apple@icloud.com", "role": "coordinator"},
+            json={"provider": "apple", "full_name": "Adarsh Patel", "email": "adarsh.apple@icloud.com"},
         )
         assert a_res.status_code == 200
-        assert a_res.json()["user"]["role"] == "coordinator"
+        assert a_res.json()["user"]["role"] == "citizen"
+
+        # Existing staff accounts cannot bypass PIN via OAuth
+        staff_oauth = client.post(
+            "/api/auth/oauth/complete",
+            json={"provider": "google", "full_name": "Reed Richards", "email": "reed@baxterops.nyc"},
+        )
+        assert staff_oauth.status_code == 403
